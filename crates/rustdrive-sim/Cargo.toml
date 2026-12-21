@@ -1,0 +1,12 @@
+[package]
+name = "rustdrive-sim"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+csv.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true
+clap.workspace = true

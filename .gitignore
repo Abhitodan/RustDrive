@@ -1,0 +1,14 @@
+# Rust build artifacts
+/target/
+
+# Local mounted backing directories & temporary benchmark files
+/backing_store/
+/backing_store_*/
+/bench_tmp/
+*.dat
+*.log
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
+*.pdb

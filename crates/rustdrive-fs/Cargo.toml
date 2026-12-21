@@ -1,0 +1,25 @@
+[package]
+name = "rustdrive-fs"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+rustdrive-core = { path = "../rustdrive-core" }
+winfsp = { version = "0.12", features = ["delayload"] }
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemServices",
+    "Win32_System_WindowsProgramming",
+] }
+widestring = "1.2"
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ctrlc = "3.4"
+
+[build-dependencies]
+winfsp = { version = "0.12", features = ["delayload"] }

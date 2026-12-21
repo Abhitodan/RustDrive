@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RustDrive — Storage Engine Management Console</title>
+<style>
+  :root {
+    --bg: #F6F8FA;
+    --surface: #FFFFFF;
+    --border: #D8DEE6;
+    --graphite-900: #1B2430;
+    --graphite-700: #374151;
+    --graphite-500: #64748B;
+    --blue-700: #244C73;
+    --blue-600: #2F6292;
+    --blue-100: #E8F0F7;
+    --ok: #1E6B45;
+    --ok-bg: #EAF6EF;
+    --warn: #8A5A10;
+    --warn-bg: #FDF4E3;
+    --err: #9B2C2C;
+    --err-bg: #FCEAEA;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--graphite-900);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  header {
+    background: var(--graphite-900);
+    color: #FFFFFF;
+    padding: 14px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 3px solid var(--blue-600);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 { font-size: 16px; font-weight: 600; letter-spacing: 0.4px; }
+  .brand span { font-size: 11px; color: #A8B8CC; text-transform: uppercase; letter-spacing: 0.8px; }
+  .status-pill {
+    padding: 4px 10px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--ok-bg);
+    color: var(--ok);
+  }
+  .status-pill.offline { background: var(--err-bg); color: var(--err); }
+  main { max-width: 1360px; margin: 20px auto; padding: 0 20px 32px; display: grid; gap: 16px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 16px;
+  }
+  .kpi-label { font-size: 11px; text-transform: uppercase; color: var(--graphite-500); letter-spacing: 0.5px; }
+  .kpi-val { font-size: 22px; font-weight: 600; color: var(--graphite-900); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 11px; color: var(--blue-700); margin-top: 2px; }
+  .two-col { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  h2 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--graphite-900);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .kv-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #EEF2F6; }
+  .kv-row:last-child { border-bottom: none; }
+  .kv-k { color: var(--graphite-500); }
+  .kv-v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bar-track { height: 8px; background: #E6ECF2; border-radius: 2px; overflow: hidden; margin: 6px 0; }
+  .bar-fill { height: 100%; background: var(--blue-600); transition: width 0.25s; }
+  .bar-fill.dirty { background: var(--graphite-700); }
+  .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 8px; }
+  label.toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; color: var(--graphite-700); }
+  input[type="checkbox"] { accent-color: var(--blue-600); width: 14px; height: 14px; }
+  .slider-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--blue-600); }
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; }
+  button {
+    background: var(--blue-700);
+    color: #FFFFFF;
+    border: none;
+    border-radius: 3px;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { background: var(--blue-600); }
+  button.secondary { background: #FFFFFF; color: var(--graphite-700); border: 1px solid var(--border); }
+  button.secondary:hover { background: var(--bg); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); }
+  th { background: #F1F5F9; color: var(--graphite-700); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+  td.num, th.num { text-align: right; }
+  svg.chart { width: 100%; height: 120px; background: #FAFBFD; border: 1px solid #E6ECF2; border-radius: 3px; }
+  .legend { display: flex; gap: 14px; font-size: 11px; color: var(--graphite-500); margin-top: 6px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+  .badge { padding: 2px 7px; border-radius: 3px; font-size: 11px; font-weight: 600; background: var(--blue-100); color: var(--blue-700); }
+  @media (max-width: 1000px) {
+    .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+    .two-col, .three-col { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div>
+      <h1>RUSTDRIVE STORAGE ENGINE</h1>
+      <span>Workload-Adaptive NVMe Acceleration Console · KIOXIA BG6 1024 GB</span>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span id="mountBadge" style="font-size:12px;color:#CBD5E1;">Mount: --</span>
+    <span id="connPill" class="status-pill offline">CONNECTING</span>
+  </div>
+</header>
+
+<main>
+  <!-- Top KPI Strip -->
+  <section class="kpi-grid">
+    <div class="card">
+      <div class="kpi-label">Logical IOPS</div>
+      <div class="kpi-val" id="kLogIops">0</div>
+      <div class="kpi-sub" id="kPhysIops">Physical: 0 IOPS</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Logical Throughput</div>
+      <div class="kpi-val" id="kLogMBs">0.0 MB/s</div>
+      <div class="kpi-sub" id="kPhysMBs">Physical: 0.0 MB/s</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Avg Request Latency</div>
+      <div class="kpi-val" id="kLatUs">0 µs</div>
+      <div class="kpi-sub" id="kNvmeLat">NVMe EWMA: 0 µs</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Cache Hit Ratio</div>
+      <div class="kpi-val" id="kHitPct">0.0%</div>
+      <div class="kpi-sub" id="kCacheMem">0 / 128 MiB</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Adaptive Policy</div>
+      <div class="kpi-val" style="font-size:14px;margin-top:8px;" id="kPolicy">--</div>
+      <div class="kpi-sub" id="kTrans">Transitions: 0</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Integrity &amp; WAL</div>
+      <div class="kpi-val" style="font-size:15px;margin-top:8px;color:var(--ok);" id="kIntegrity">HEALTHY</div>
+      <div class="kpi-sub" id="kWalRecs">WAL Commits: 0</div>
+    </div>
+  </section>
+
+  <!-- Live Telemetry Charts + Drive & Memory -->
+  <section class="two-col">
+    <div class="card">
+      <h2>
+        Real-Time Throughput (Logical vs. Physical)
+        <span class="badge" id="uptimeBadge">Uptime: 0s</span>
+      </h2>
+      <svg class="chart" id="tpChart" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
+      <div class="legend">
+        <span><i class="dot" style="background:#2F6292;"></i>Logical MB/s</span>
+        <span><i class="dot" style="background:#64748B;"></i>Physical NVMe MB/s</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Drive &amp; Memory Allocation</h2>
+      <div class="kv-row"><span class="kv-k">Virtual Volume</span><span class="kv-v" id="dMount">--</span></div>
+      <div class="kv-row"><span class="kv-k">Backing Directory</span><span class="kv-v" id="dBacking">--</span></div>
+      <div class="kv-row"><span class="kv-k">Read Cache Usage</span><span class="kv-v" id="dCacheUsage">0 / 128 MiB</span></div>
+      <div class="bar-track"><div class="bar-fill" id="barCache" style="width:0%"></div></div>
+      <div class="kv-row"><span class="kv-k">Dirty Coalesce Buffer</span><span class="kv-v" id="dDirtyUsage">0 MiB</span></div>
+      <div class="bar-track"><div class="bar-fill dirty" id="barDirty" style="width:0%"></div></div>
+      <div class="kv-row"><span class="kv-k">Queue Depth / Target QD</span><span class="kv-v" id="dQueue">0 / 64</span></div>
+    </div>
+  </section>
+
+  <!-- Controls + Policy + Integrity -->
+  <section class="three-col">
+    <div class="card">
+      <h2>Cache &amp; Module Controls</h2>
+      <div class="slider-row">
+        <span style="width:110px;color:var(--graphite-500);">Cache Budget</span>
+        <input type="range" id="rngCache" min="16" max="1024" step="16" value="128" />
+        <strong id="lblCache" style="width:62px;text-align:right;">128 MiB</strong>
+      </div>
+      <div class="controls-grid">
+        <label class="toggle"><input type="checkbox" id="fReadCache" checked /> Adaptive Read Cache</label>
+        <label class="toggle"><input type="checkbox" id="fScanRes" checked /> W-TinyLFU Admission</label>
+        <label class="toggle"><input type="checkbox" id="fBufPool" checked /> Buffer Pooling</label>
+        <label class="toggle"><input type="checkbox" id="fDedup" checked /> In-Flight Read Dedup</label>
+        <label class="toggle"><input type="checkbox" id="fCoalesce" checked /> Write Coalescing</label>
+        <label class="toggle"><input type="checkbox" id="fMerge" checked /> Request Merging</label>
+        <label class="toggle"><input type="checkbox" id="fIocp" checked /> Async IOCP Backend</label>
+        <label class="toggle"><input type="checkbox" id="fAdaptQ" checked /> Adaptive Queue Ctrl</label>
+        <label class="toggle"><input type="checkbox" id="fReadAhead" checked /> Sequential Read-Ahead</label>
+        <label class="toggle"><input type="checkbox" id="fComp" /> Optional LZ4 (≥64K)</label>
+        <label class="toggle"><input type="checkbox" id="fPolicy" checked /> Adaptive Policy Engine</label>
+        <label class="toggle"><input type="checkbox" id="fWal" checked /> Crash-Safe WAL</label>
+      </div>
+      <div class="btn-row">
+        <button onclick="applyConfig()">Apply Configuration</button>
+        <button class="secondary" onclick="clearCache()">Purge Read Cache</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Optimization Policy Telemetry</h2>
+      <div class="kv-row"><span class="kv-k">Active Policy</span><span class="kv-v" id="pActive">--</span></div>
+      <div class="kv-row"><span class="kv-k">Cache Bypass Active</span><span class="kv-v" id="pBypass">No</span></div>
+      <div class="kv-row"><span class="kv-k">Epoch Hit Rate</span><span class="kv-v" id="pHit">0.0%</span></div>
+      <div class="kv-row"><span class="kv-k">Sequentiality Ratio</span><span class="kv-v" id="pSeq">0.0%</span></div>
+      <div class="kv-row"><span class="kv-k">Write / Barrier Ratio</span><span class="kv-v" id="pWr">0% / 0%</span></div>
+      <div class="kv-row"><span class="kv-k">Admissions Rejected (Scan)</span><span class="kv-v" id="pRej">0</span></div>
+      <div class="kv-row"><span class="kv-k">In-Flight Dedup Hits</span><span class="kv-v" id="pDedup">0</span></div>
+      <div class="kv-row"><span class="kv-k">Coalesced / Merged Writes</span><span class="kv-v" id="pCoalesced">0 / 0</span></div>
+    </div>
+
+    <div class="card">
+      <h2>Data Integrity &amp; Recovery Status</h2>
+      <div class="kv-row"><span class="kv-k">Engine Health</span><span class="kv-v" id="iHealthy" style="color:var(--ok);">HEALTHY</span></div>
+      <div class="kv-row"><span class="kv-k">WAL Enabled</span><span class="kv-v" id="iWalOn">--</span></div>
+      <div class="kv-row"><span class="kv-k">Committed WAL Records</span><span class="kv-v" id="iCommitted">0</span></div>
+      <div class="kv-row"><span class="kv-k">Durable Checkpoints</span><span class="kv-v" id="iCkpt">0</span></div>
+      <div class="kv-row"><span class="kv-k">CRC32C Verified</span><span class="kv-v" id="iCrcOk">0</span></div>
+      <div class="kv-row"><span class="kv-k">Checksum Failures</span><span class="kv-v" id="iCrcFail">0</span></div>
+      <div class="kv-row"><span class="kv-k">Recovered Records</span><span class="kv-v" id="iRec">0</span></div>
+      <div class="kv-row"><span class="kv-k">Torn Tails Discarded</span><span class="kv-v" id="iTorn">0</span></div>
+    </div>
+  </section>
+
+  <!-- Phase 7 Comparative Benchmark Results -->
+  <section class="card">
+    <h2>
+      Comparative Benchmark Matrix (Phase 7 · Mean ± StdDev, N=3 Trials)
+      <span class="badge">Logical vs. Physical Throughput Separated</span>
+    </h2>
+    <div style="overflow-x:auto;">
+      <table id="benchTable">
+        <thead>
+          <tr>
+            <th>Target</th>
+            <th>Workload</th>
+            <th>Cache</th>
+            <th class="num">Logical MB/s (Mean ± Std)</th>
+            <th class="num">Physical MB/s</th>
+            <th class="num">IOPS (Mean)</th>
+            <th class="num">Avg Lat (ms)</th>
+            <th class="num">Cache Hit %</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td colspan="8" style="color:var(--graphite-500);">Loading benchmark artifacts...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+const logHist = new Array(40).fill(0);
+const physHist = new Array(40).fill(0);
+let currentConfig = null;
+let configSynced = false;
+
+document.getElementById('rngCache').addEventListener('input', e => {
+  document.getElementById('lblCache').textContent = e.target.value + ' MiB';
+});
+
+function drawChart() {
+  const svg = document.getElementById('tpChart');
+  const maxV = Math.max(10, ...logHist, ...physHist);
+  const pts = arr => arr.map((v, i) => `${(i / (arr.length - 1)) * 600},${114 - (v / maxV) * 102}`).join(' ');
+  svg.innerHTML = `
+    <line x1="0" y1="60" x2="600" y2="60" stroke="#E2E8F0" stroke-dasharray="4 4"/>
+    <polyline fill="none" stroke="#64748B" stroke-width="2" points="${pts(physHist)}"/>
+    <polyline fill="none" stroke="#2F6292" stroke-width="2.5" points="${pts(logHist)}"/>
+  `;
+}
+
+async function pollTelemetry() {
+  try {
+    const r = await fetch('/api/telemetry');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    const pill = document.getElementById('connPill');
+    pill.textContent = 'ONLINE';
+    pill.className = 'status-pill';
+
+    document.getElementById('mountBadge').textContent = 'Mount: ' + d.mount_point;
+    document.getElementById('uptimeBadge').textContent = 'Uptime: ' + d.uptime_sec.toFixed(0) + 's';
+    document.getElementById('kLogIops').textContent = d.logical_iops.toLocaleString();
+    document.getElementById('kPhysIops').textContent = 'Physical: ' + d.physical_iops.toLocaleString() + ' IOPS';
+    document.getElementById('kLogMBs').textContent = d.logical_throughput_mb_s.toFixed(1) + ' MB/s';
+    document.getElementById('kPhysMBs').textContent = 'Physical: ' + d.physical_throughput_mb_s.toFixed(1) + ' MB/s';
+    document.getElementById('kLatUs').textContent = d.avg_latency_us.toFixed(1) + ' µs';
+    document.getElementById('kNvmeLat').textContent = 'NVMe EWMA: ' + d.nvme_ewma_lat_us + ' µs';
+    document.getElementById('kHitPct').textContent = d.cache_hit_rate_pct.toFixed(1) + '%';
+    document.getElementById('kCacheMem').textContent = `${d.cache_used_mb.toFixed(1)} / ${d.cache_budget_mb.toFixed(0)} MiB`;
+    document.getElementById('kPolicy').textContent = d.policy.active_policy;
+    document.getElementById('kTrans').textContent = 'Transitions: ' + d.policy.transitions;
+    document.getElementById('kIntegrity').textContent = d.integrity.healthy ? 'HEALTHY' : 'ALERT';
+    document.getElementById('kIntegrity').style.color = d.integrity.healthy ? 'var(--ok)' : 'var(--err)';
+    document.getElementById('kWalRecs').textContent = 'WAL Commits: ' + d.integrity.wal_records_committed;
+
+    document.getElementById('dMount').textContent = d.mount_point;
+    document.getElementById('dBacking').textContent = d.backing_path;
+    document.getElementById('dCacheUsage').textContent = `${d.cache_used_mb.toFixed(2)} / ${d.cache_budget_mb.toFixed(0)} MiB`;
+    document.getElementById('barCache').style.width = Math.min(100, (d.cache_used_mb / Math.max(1, d.cache_budget_mb)) * 100) + '%';
+    document.getElementById('dDirtyUsage').textContent = `${d.dirty_bytes_mb.toFixed(2)} MiB`;
+    document.getElementById('barDirty').style.width = Math.min(100, (d.dirty_bytes_mb / Math.max(1, d.config.dirty_budget_mb)) * 100) + '%';
+    document.getElementById('dQueue').textContent = `${d.queue_in_flight} / ${d.queue_target_qd} (waits: ${d.backpressure_waits})`;
+
+    document.getElementById('pActive').textContent = d.policy.active_policy;
+    document.getElementById('pBypass').textContent = d.policy.cache_bypass ? 'YES (Auto-Bypass)' : 'No';
+    document.getElementById('pHit').textContent = d.policy.epoch_hit_rate_pct.toFixed(1) + '%';
+    document.getElementById('pSeq').textContent = d.policy.epoch_seq_rate_pct.toFixed(1) + '%';
+    document.getElementById('pWr').textContent = `${d.policy.epoch_write_ratio_pct.toFixed(1)}% / ${d.policy.epoch_barrier_ratio_pct.toFixed(1)}%`;
+    document.getElementById('pRej').textContent = d.cache_admissions_rejected.toLocaleString();
+    document.getElementById('pDedup').textContent = d.inflight_dedup_hits.toLocaleString();
+    document.getElementById('pCoalesced').textContent = `${d.coalesced_overwrites} / ${d.merged_writes}`;
+
+    document.getElementById('iHealthy').textContent = d.integrity.healthy ? 'HEALTHY' : 'CHECKSUM ALERT';
+    document.getElementById('iWalOn').textContent = d.integrity.wal_enabled ? 'Enabled' : 'Disabled';
+    document.getElementById('iCommitted').textContent = d.integrity.wal_records_committed;
+    document.getElementById('iCkpt').textContent = d.integrity.wal_checkpoints;
+    document.getElementById('iCrcOk').textContent = d.integrity.checksums_verified;
+    document.getElementById('iCrcFail').textContent = d.integrity.checksum_failures;
+    document.getElementById('iRec').textContent = d.integrity.recovered_records;
+    document.getElementById('iTorn').textContent = d.integrity.torn_tail_discarded;
+
+    logHist.push(d.logical_throughput_mb_s); logHist.shift();
+    physHist.push(d.physical_throughput_mb_s); physHist.shift();
+    drawChart();
+
+    currentConfig = d.config;
+    if (!configSynced) {
+      configSynced = true;
+      document.getElementById('rngCache').value = d.config.cache_budget_mb;
+      document.getElementById('lblCache').textContent = d.config.cache_budget_mb + ' MiB';
+      document.getElementById('fReadCache').checked = d.config.enable_read_cache;
+      document.getElementById('fScanRes').checked = d.config.enable_scan_resistant_admission;
+      document.getElementById('fBufPool').checked = d.config.enable_buffer_pool;
+      document.getElementById('fDedup').checked = d.config.enable_inflight_dedup;
+      document.getElementById('fCoalesce').checked = d.config.enable_write_coalescing;
+      document.getElementById('fMerge').checked = d.config.enable_request_consolidation;
+      document.getElementById('fIocp').checked = d.config.enable_iocp_backend;
+      document.getElementById('fAdaptQ').checked = d.config.enable_adaptive_queue;
+      document.getElementById('fReadAhead').checked = d.config.enable_read_ahead;
+      document.getElementById('fComp').checked = d.config.enable_compression;
+      document.getElementById('fPolicy').checked = d.config.enable_adaptive_policy;
+      document.getElementById('fWal').checked = d.config.enable_integrity_wal;
+    }
+  } catch (e) {
+    const pill = document.getElementById('connPill');
+    pill.textContent = 'ENGINE OFFLINE';
+    pill.className = 'status-pill offline';
+  }
+}
+
+async function applyConfig() {
+  if (!currentConfig) return;
+  const cfg = {
+    ...currentConfig,
+    cache_budget_mb: parseInt(document.getElementById('rngCache').value, 10),
+    enable_read_cache: document.getElementById('fReadCache').checked,
+    enable_scan_resistant_admission: document.getElementById('fScanRes').checked,
+    enable_buffer_pool: document.getElementById('fBufPool').checked,
+    enable_inflight_dedup: document.getElementById('fDedup').checked,
+    enable_write_coalescing: document.getElementById('fCoalesce').checked,
+    enable_request_consolidation: document.getElementById('fMerge').checked,
+    enable_iocp_backend: document.getElementById('fIocp').checked,
+    enable_adaptive_queue: document.getElementById('fAdaptQ').checked,
+    enable_read_ahead: document.getElementById('fReadAhead').checked,
+    enable_compression: document.getElementById('fComp').checked,
+    enable_adaptive_policy: document.getElementById('fPolicy').checked,
+    enable_integrity_wal: document.getElementById('fWal').checked,
+  };
+  await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
+  pollTelemetry();
+}
+
+async function clearCache() {
+  await fetch('/api/cache/clear', { method: 'POST' });
+  pollTelemetry();
+}
+
+async function loadBenchmarks() {
+  try {
+    const r = await fetch('/api/benchmarks');
+    const data = await r.json();
+    const rows = data.phase7_comparison || [];
+    const tbody = document.querySelector('#benchTable tbody');
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="8">No Phase 7 benchmark JSON found.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(row => `
+      <tr>
+        <td><strong>${row.Target}</strong></td>
+        <td>${row.Workload}</td>
+        <td><span class="badge">${row.CacheState}</span></td>
+        <td class="num">${row.LogicalMBs_Mean.toFixed(2)} ± ${row.LogicalMBs_Std.toFixed(2)}</td>
+        <td class="num">${row.PhysicalMBs_Mean.toFixed(2)}</td>
+        <td class="num">${Math.round(row.IOPS_Mean).toLocaleString()}</td>
+        <td class="num">${row.LatAvgMs_Mean.toFixed(2)}</td>
+        <td class="num">${row.CacheHitPct_Mean.toFixed(1)}%</td>
+      </tr>
+    `).join('');
+  } catch (e) {}
+}
+
+drawChart();
+pollTelemetry();
+loadBenchmarks();
+setInterval(pollTelemetry, 1000);
+</script>
+</body>
+</html>

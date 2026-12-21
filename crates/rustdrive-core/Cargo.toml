@@ -1,0 +1,22 @@
+[package]
+name = "rustdrive-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+parking_lot = "0.12"
+lz4_flex = "0.11"
+crc32fast = "1.4"
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+rand.workspace = true
+rand_chacha.workspace = true
+serde_json.workspace = true
